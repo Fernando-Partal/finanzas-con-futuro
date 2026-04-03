@@ -108,7 +108,7 @@ function Minigame1({ onBack }: Minigame1Props) {
   return (
     <main className="app app-game">
       <section className="panel panel-game minigame1">
-        <p className="kicker">Minijuego 1</p>
+        <p className="kicker">Nivel 5</p>
         <h1>Cambio correcto - Vista cajero</h1>
 
         <div className="scoreboard" role="status" aria-live="polite">
@@ -167,7 +167,7 @@ function Minigame1({ onBack }: Minigame1Props) {
 
         <div className="actions-row">
           <button type="button" className="secondary" onClick={onBack}>
-            Volver al menu
+            Volver al mapa
           </button>
         </div>
       </section>
