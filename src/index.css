@@ -1,4 +1,63 @@
-﻿:root {
+@import "tailwindcss";
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cerditoRun {
+  0%, 100% { transform: rotate(-10deg) translateY(0); }
+  50%       { transform: rotate(10deg)  translateY(-4px); }
+}
+
+@keyframes floatCloud {
+  0%, 100% { transform: translateX(0); }
+  50%       { transform: translateX(12px); }
+}
+
+@keyframes nodePulse {
+  0%, 100% { transform: scale(1);    box-shadow: 0 6px 20px rgba(255,180,0,0.45); }
+  50%       { transform: scale(1.07); box-shadow: 0 12px 32px rgba(255,180,0,0.75); }
+}
+
+@keyframes starSpin {
+  from { transform: rotate(0deg) scale(1); }
+  to   { transform: rotate(360deg) scale(1.1); }
+}
+
+@theme {
+  --font-display: 'Baloo 2', 'Nunito', sans-serif;
+  --font-body: 'Nunito', 'Segoe UI', sans-serif;
+
+  --color-forest-900: #214c2e;
+  --color-forest-700: #265634;
+  --color-forest-500: #3f7f35;
+  --color-forest-400: #4a9e3e;
+  --color-forest-300: #6fbe42;
+
+  --color-leaf-100: #f6ffe8;
+  --color-leaf-200: #e8f8d4;
+  --color-leaf-300: #d7f0a9;
+  --color-leaf-400: #c6e890;
+  --color-leaf-500: #95d968;
+
+  --color-gold-300: #ffe991;
+  --color-gold-400: #ffd85c;
+  --color-gold-500: #f0ad26;
+  --color-gold-600: #e9a61d;
+
+  --color-sky-200: #bfeefe;
+  --color-sky-400: #3ea0ff;
+  --color-sky-600: #2f85d9;
+
+  --color-warm-300: #ffc16f;
+  --color-warm-400: #ff9c3e;
+  --color-warm-600: #de6200;
+
+  --color-bg: #e6f7c9;
+}
+
+:root {
   font-family: 'Nunito', 'Segoe UI', sans-serif;
   line-height: 1.5;
   font-weight: 500;

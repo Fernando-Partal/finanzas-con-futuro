@@ -1,4 +1,8 @@
 import { useMemo, useState } from 'react'
+import BackButton from './components/BackButton'
+import ProgressDots from './components/ProgressDots'
+import FeedbackMessage from './components/FeedbackMessage'
+import GameSummary from './components/GameSummary'
 
 type Category = 'necesidad' | 'deseo'
 
@@ -39,16 +43,21 @@ function pickSessionProducts(): Product[] {
 
 type MinigameNeedVsDesireProps = {
   onBack: () => void
+  onComplete: (score: number, aciertos: number, errores: number) => void
 }
 
-function MinigameNeedVsDesire({ onBack }: MinigameNeedVsDesireProps) {
+function MinigameNeedVsDesire({ onBack, onComplete }: MinigameNeedVsDesireProps) {
   const [products, setProducts] = useState<Product[]>(() => pickSessionProducts())
   const [roundIndex, setRoundIndex] = useState(0)
   const [score, setScore] = useState(0)
   const [aciertos, setAciertos] = useState(0)
   const [errores, setErrores] = useState(0)
   const [feedback, setFeedback] = useState('')
+  const [feedbackType, setFeedbackType] = useState<'correct' | 'incorrect' | 'neutral'>('neutral')
   const [roundResolved, setRoundResolved] = useState(false)
+  const [results, setResults] = useState<('correct' | 'incorrect' | null)[]>(
+    () => Array.from({ length: ROUND_COUNT }, () => null),
+  )
 
   const currentProduct = products[roundIndex]
   const isFinished = roundIndex >= products.length
@@ -59,18 +68,26 @@ function MinigameNeedVsDesire({ onBack }: MinigameNeedVsDesireProps) {
     return Math.round((aciertos / total) * 100)
   }, [aciertos, errores])
 
+  void successRate
+
   const validateAnswer = (choice: Category) => {
     if (!currentProduct || roundResolved) return
 
     const isCorrect = choice === currentProduct.category
+    const newResults = [...results]
     if (isCorrect) {
       setScore((prev) => prev + 10)
       setAciertos((prev) => prev + 1)
       setFeedback(`Correcto. ${currentProduct.name} es una ${currentProduct.category}.`)
+      setFeedbackType('correct')
+      newResults[roundIndex] = 'correct'
     } else {
       setErrores((prev) => prev + 1)
       setFeedback(`Incorrecto. ${currentProduct.name} va en ${currentProduct.category}.`)
+      setFeedbackType('incorrect')
+      newResults[roundIndex] = 'incorrect'
     }
+    setResults(newResults)
     setRoundResolved(true)
   }
 
@@ -88,118 +105,106 @@ function MinigameNeedVsDesire({ onBack }: MinigameNeedVsDesireProps) {
     setAciertos(0)
     setErrores(0)
     setFeedback('')
+    setFeedbackType('neutral')
     setRoundResolved(false)
+    setResults(Array.from({ length: ROUND_COUNT }, () => null))
   }
 
   return (
-    <main className="app app-game">
-      <section className="panel panel-game minigame-needs">
-        <div className="needs-topbar">
-          <p className="kicker">Nivel 1</p>
-          <h1>Necesidad o deseo</h1>
-          <div className="star-score" aria-live="polite">
-            <span>Puntos</span>
-            <strong>{score}</strong>
-          </div>
-        </div>
+    <main
+      className="min-h-screen flex flex-col items-center px-4 py-6"
+      style={{ background: 'linear-gradient(180deg, #eefad9 0%, #d7f0a9 50%, #c6e890 100%)' }}
+    >
+      <BackButton onClick={onBack} />
 
-        <p className="needs-subtitle">Arrastra el producto a la categoria correcta.</p>
+      <div className="w-full max-w-3xl mx-auto mt-10">
+        <header className="text-center mb-4">
+          <p className="text-xs tracking-widest uppercase font-extrabold text-forest-500 m-0">Nivel 1</p>
+          <h1 className="text-2xl font-extrabold text-forest-900 m-0" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+            Necesidad o deseo
+          </h1>
+        </header>
+
+        <ProgressDots total={ROUND_COUNT} current={roundIndex} results={results} />
 
         {isFinished ? (
-          <article className="game-card needs-summary">
-            <h2>Sesion finalizada</h2>
-            <p>Puntuacion total: {score} puntos</p>
-            <p>Aciertos: {aciertos}</p>
-            <p>Errores: {errores}</p>
-            <p>Exito: {successRate}%</p>
-            <div className="actions-row">
-              <button type="button" className="primary" onClick={restart}>
-                Jugar de nuevo
-              </button>
-              <button type="button" className="secondary" onClick={onBack}>
-                Volver al mapa
-              </button>
-            </div>
-          </article>
+          <div className="mt-6 bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg">
+            <GameSummary
+              score={score}
+              aciertos={aciertos}
+              errores={errores}
+              onComplete={() => onComplete(score, aciertos, errores)}
+              onRestart={restart}
+            />
+          </div>
         ) : (
-          <>
-            <div className="needs-stage">
-              <div
-                className="drop-zone drop-zone-need"
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={() => validateAnswer('necesidad')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => event.key === 'Enter' && validateAnswer('necesidad')}
-                aria-label="Clasificar como necesidad"
-              >
-                <h2>Necesidad</h2>
-                <p>Arrastra aqui</p>
-              </div>
-
-              <article
-                className={`current-product ${roundResolved ? 'is-resolved' : ''}`}
-                draggable={!roundResolved}
-                onDragStart={(event) => event.dataTransfer.setData('text/plain', currentProduct.id)}
-              >
-                <span className="product-emoji">{currentProduct.icon}</span>
-                <strong>{currentProduct.name}</strong>
-              </article>
-
-              <div
-                className="drop-zone drop-zone-want"
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={() => validateAnswer('deseo')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => event.key === 'Enter' && validateAnswer('deseo')}
-                aria-label="Clasificar como deseo"
-              >
-                <h2>Deseo</h2>
-                <p>Arrastra aqui</p>
-              </div>
+          <div className="flex flex-col items-center gap-4 mt-6">
+            {/* Current product card */}
+            <div
+              className={`bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg text-center w-full
+                transition-transform duration-200 ${roundResolved ? 'opacity-70' : ''}`}
+              draggable={!roundResolved}
+              onDragStart={(event) => event.dataTransfer.setData('text/plain', currentProduct.id)}
+            >
+              <span className="text-6xl block mb-2">{currentProduct.icon}</span>
+              <strong className="text-xl text-forest-900" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                {currentProduct.name}
+              </strong>
+              <p className="text-sm text-forest-600 mt-1 mb-0">¿Es una necesidad o un deseo?</p>
             </div>
 
-            <div className="quick-actions">
-              <button type="button" className="secondary" onClick={() => validateAnswer('necesidad')} disabled={roundResolved}>
-                Marcar como necesidad
+            {/* Choice buttons */}
+            <div className="grid grid-cols-2 gap-3 w-full">
+              <button
+                type="button"
+                onClick={() => validateAnswer('necesidad')}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => validateAnswer('necesidad')}
+                disabled={roundResolved}
+                className="py-4 px-3 rounded-2xl text-base font-bold
+                  bg-gradient-to-b from-forest-300 to-forest-500 text-white
+                  shadow-md hover:scale-105 hover:shadow-lg active:scale-95
+                  transition-all duration-150 cursor-pointer border-none
+                  disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                style={{ fontFamily: "'Baloo 2', sans-serif" }}
+              >
+                Necesidad
               </button>
-              <button type="button" className="secondary" onClick={() => validateAnswer('deseo')} disabled={roundResolved}>
-                Marcar como deseo
+              <button
+                type="button"
+                onClick={() => validateAnswer('deseo')}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => validateAnswer('deseo')}
+                disabled={roundResolved}
+                className="py-4 px-3 rounded-2xl text-base font-bold
+                  bg-gradient-to-b from-sky-400 to-sky-600 text-white
+                  shadow-md hover:scale-105 hover:shadow-lg active:scale-95
+                  transition-all duration-150 cursor-pointer border-none
+                  disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                style={{ fontFamily: "'Baloo 2', sans-serif" }}
+              >
+                Deseo
               </button>
-              <button type="button" className="primary" onClick={moveNext} disabled={!roundResolved}>
+            </div>
+
+            {feedback && <FeedbackMessage message={feedback} type={feedbackType} />}
+
+            {roundResolved && (
+              <button
+                type="button"
+                onClick={moveNext}
+                className="px-8 py-3 bg-gradient-to-b from-gold-400 to-gold-500 text-forest-900
+                  font-bold text-lg rounded-full shadow-lg
+                  hover:scale-105 hover:shadow-xl active:scale-95
+                  transition-all duration-150 cursor-pointer border-none"
+                style={{ fontFamily: "'Baloo 2', sans-serif" }}
+              >
                 Siguiente
               </button>
-            </div>
-
-            <div className="scoreboard" role="status" aria-live="polite">
-              <span>Ronda: {roundIndex + 1} / {products.length}</span>
-              <span>Aciertos: {aciertos}</span>
-              <span>Errores: {errores}</span>
-            </div>
-
-            {feedback && <p className="feedback">{feedback}</p>}
-
-            <div className="product-tray" aria-label="Productos de la sesion">
-              {products.map((product, index) => (
-                <article
-                  key={product.id}
-                  className={`tray-card ${index === roundIndex ? 'is-active' : ''} ${index < roundIndex ? 'is-done' : ''}`}
-                >
-                  <span>{product.icon}</span>
-                  <strong>{product.name}</strong>
-                </article>
-              ))}
-            </div>
-
-            <div className="actions-row">
-              <button type="button" className="secondary" onClick={onBack}>
-                Volver al mapa
-              </button>
-            </div>
-          </>
+            )}
+          </div>
         )}
-      </section>
+      </div>
     </main>
   )
 }

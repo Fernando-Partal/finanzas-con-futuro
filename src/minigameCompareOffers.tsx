@@ -1,4 +1,8 @@
 import { useMemo, useState } from 'react'
+import BackButton from './components/BackButton'
+import ProgressDots from './components/ProgressDots'
+import FeedbackMessage from './components/FeedbackMessage'
+import GameSummary from './components/GameSummary'
 
 type Offer = {
   label: string
@@ -75,9 +79,10 @@ function unitPrice(offer: Offer): number {
 
 type MinigameCompareOffersProps = {
   onBack: () => void
+  onComplete: (score: number, aciertos: number, errores: number) => void
 }
 
-function MinigameCompareOffers({ onBack }: MinigameCompareOffersProps) {
+function MinigameCompareOffers({ onBack, onComplete }: MinigameCompareOffersProps) {
   const [sessionRounds, setSessionRounds] = useState(() => shuffle(ROUNDS))
   const [roundIndex, setRoundIndex] = useState(0)
   const [score, setScore] = useState(0)
@@ -86,6 +91,10 @@ function MinigameCompareOffers({ onBack }: MinigameCompareOffersProps) {
   const [selectedOffer, setSelectedOffer] = useState<number | null>(null)
   const [validated, setValidated] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [feedbackType, setFeedbackType] = useState<'correct' | 'incorrect' | 'neutral'>('neutral')
+  const [results, setResults] = useState<('correct' | 'incorrect' | null)[]>(
+    () => Array.from({ length: ROUNDS.length }, () => null),
+  )
 
   const currentRound = sessionRounds[roundIndex]
   const finished = roundIndex >= sessionRounds.length
@@ -96,25 +105,24 @@ function MinigameCompareOffers({ onBack }: MinigameCompareOffersProps) {
     return unitPrice(first) <= unitPrice(second) ? 0 : 1
   }, [currentRound])
 
-  const successRate = useMemo(() => {
-    const total = aciertos + errores
-    if (total === 0) return 0
-    return Math.round((aciertos / total) * 100)
-  }, [aciertos, errores])
-
   const validate = () => {
     if (!currentRound || selectedOffer === null || validated) return
 
     setValidated(true)
+    const newResults = [...results]
     if (selectedOffer === bestOfferIndex) {
       setScore((prev) => prev + 4)
       setAciertos((prev) => prev + 1)
       setFeedback('Correcto. Sale mejor por unidad.')
-      return
+      setFeedbackType('correct')
+      newResults[roundIndex] = 'correct'
+    } else {
+      setErrores((prev) => prev + 1)
+      setFeedback(`Incorrecto. La mejor opcion era la oferta ${bestOfferIndex + 1}.`)
+      setFeedbackType('incorrect')
+      newResults[roundIndex] = 'incorrect'
     }
-
-    setErrores((prev) => prev + 1)
-    setFeedback(`Incorrecto. La mejor opcion era la oferta ${bestOfferIndex + 1}.`)
+    setResults(newResults)
   }
 
   const nextRound = () => {
@@ -134,90 +142,106 @@ function MinigameCompareOffers({ onBack }: MinigameCompareOffersProps) {
     setSelectedOffer(null)
     setValidated(false)
     setFeedback('')
+    setFeedbackType('neutral')
+    setResults(Array.from({ length: ROUNDS.length }, () => null))
   }
 
   return (
-    <main className="app app-game">
-      <section className="panel panel-game minigame-offers">
-        <div className="offers-header">
-          <h1>Comparar ofertas</h1>
-          <div className="coin-score" aria-live="polite">
-            <span>$</span>
-            <strong>{score}</strong>
-          </div>
-        </div>
+    <main
+      className="min-h-screen flex flex-col items-center px-4 py-6"
+      style={{ background: 'linear-gradient(180deg, #eefad9 0%, #d7f0a9 50%, #c6e890 100%)' }}
+    >
+      <BackButton onClick={onBack} />
+
+      <div className="w-full max-w-3xl mx-auto mt-10">
+        <header className="text-center mb-4">
+          <p className="text-xs tracking-widest uppercase font-extrabold text-forest-500 m-0">Nivel 4</p>
+          <h1 className="text-2xl font-extrabold text-forest-900 m-0" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+            Comparar ofertas
+          </h1>
+        </header>
+
+        <ProgressDots total={ROUNDS.length} current={roundIndex} results={results} />
 
         {finished ? (
-          <article className="game-card offers-summary">
-            <h2>Sesion finalizada</h2>
-            <p>Puntos: {score}</p>
-            <p>Aciertos: {aciertos}</p>
-            <p>Errores: {errores}</p>
-            <p>Exito: {successRate}%</p>
-            <div className="actions-row">
-              <button type="button" className="primary" onClick={restart}>
-                Jugar de nuevo
-              </button>
-              <button type="button" className="secondary" onClick={onBack}>
-                Volver al mapa
-              </button>
-            </div>
-          </article>
+          <div className="mt-6 bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg">
+            <GameSummary
+              score={score}
+              aciertos={aciertos}
+              errores={errores}
+              onComplete={() => onComplete(score, aciertos, errores)}
+              onRestart={restart}
+            />
+          </div>
         ) : (
-          <>
-            <p className="offers-subtitle">Cual sale mejor por unidad?</p>
+          <div className="flex flex-col items-center gap-4 mt-6">
+            <p className="text-base font-bold text-forest-900 m-0 text-center"
+              style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+              {currentRound.productName} — ¿Cual sale mejor?
+            </p>
 
-            <article className="offers-board">
-              <p className="offers-product">
-                Producto: <strong>{currentRound.productName}</strong>
-              </p>
-
-              <div className="offers-grid">
-                {currentRound.offers.map((offer, index) => (
-                  <button
-                    key={offer.label}
-                    type="button"
-                    className={`offer-card ${selectedOffer === index ? 'is-selected' : ''} ${
-                      validated && index === bestOfferIndex ? 'is-best' : ''
-                    }`}
-                    onClick={() => setSelectedOffer(index)}
-                    disabled={validated}
-                  >
-                    <span className="offer-label">Oferta {index + 1}</span>
-                    <strong>
-                      {offer.quantity}
-                      {offer.unit}
-                    </strong>
-                    <span>{formatPrice(offer.priceCents)}</span>
-                  </button>
-                ))}
-              </div>
-            </article>
-
-            <div className={`offers-feedback ${validated ? 'show' : ''}`} role="status" aria-live="polite">
-              {feedback || 'Selecciona una oferta y pulsa validar.'}
+            {/* Offer cards */}
+            <div className="grid grid-cols-2 gap-3 w-full">
+              {currentRound.offers.map((offer, index) => (
+                <button
+                  key={offer.label}
+                  type="button"
+                  onClick={() => !validated && setSelectedOffer(index)}
+                  disabled={validated}
+                  className={`flex flex-col items-center gap-2 p-4 rounded-2xl
+                    bg-white/90 backdrop-blur-sm shadow-md
+                    transition-all duration-200 cursor-pointer border-2
+                    ${selectedOffer === index ? 'border-gold-500 scale-105 shadow-lg' : 'border-transparent'}
+                    ${validated && index === bestOfferIndex ? 'border-forest-400 bg-forest-400/10' : ''}
+                    disabled:cursor-not-allowed hover:shadow-lg`}
+                >
+                  <span className="text-xs font-bold text-forest-500 uppercase tracking-wide">
+                    Oferta {index + 1}
+                  </span>
+                  <strong className="text-lg text-forest-900" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                    {offer.quantity}{offer.unit}
+                  </strong>
+                  <span className="text-base font-bold text-sky-600">
+                    {formatPrice(offer.priceCents)}
+                  </span>
+                </button>
+              ))}
             </div>
 
-            <div className="scoreboard" role="status" aria-live="polite">
-              <span>Ronda: {roundIndex + 1} / {sessionRounds.length}</span>
-              <span>Aciertos: {aciertos}</span>
-              <span>Errores: {errores}</span>
-            </div>
+            {feedback && <FeedbackMessage message={feedback} type={feedbackType} />}
 
-            <div className="actions-row">
-              <button type="button" className="secondary" onClick={validate} disabled={selectedOffer === null || validated}>
-                Validar
-              </button>
-              <button type="button" className="primary" onClick={nextRound} disabled={!validated}>
-                Siguiente
-              </button>
-              <button type="button" className="secondary" onClick={onBack}>
-                Volver al mapa
-              </button>
+            <div className="flex gap-3">
+              {!validated ? (
+                <button
+                  type="button"
+                  onClick={validate}
+                  disabled={selectedOffer === null}
+                  className="px-8 py-3 bg-gradient-to-b from-forest-300 to-forest-500 text-white
+                    font-bold text-lg rounded-full shadow-lg
+                    hover:scale-105 hover:shadow-xl active:scale-95
+                    transition-all duration-150 cursor-pointer border-none
+                    disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{ fontFamily: "'Baloo 2', sans-serif" }}
+                >
+                  Validar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={nextRound}
+                  className="px-8 py-3 bg-gradient-to-b from-gold-400 to-gold-500 text-forest-900
+                    font-bold text-lg rounded-full shadow-lg
+                    hover:scale-105 hover:shadow-xl active:scale-95
+                    transition-all duration-150 cursor-pointer border-none"
+                  style={{ fontFamily: "'Baloo 2', sans-serif" }}
+                >
+                  Siguiente
+                </button>
+              )}
             </div>
-          </>
+          </div>
         )}
-      </section>
+      </div>
     </main>
   )
 }
